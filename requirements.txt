@@ -7,3 +7,4 @@ seaborn
 shiny
 requests
 jupyter
+pyarrow

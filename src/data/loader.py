@@ -89,7 +89,12 @@ class CyclingDataLoader:
                 filepath,
                 header=None,           
                 names=self.COUNTS_COLUMNS,
-                dtype={"site_id": int, "count": float},
+                dtype={
+                    "site_id": int,
+                    "count": float,
+                    "richting": "category",
+                    "transport_type": "category",
+                    },
                 parse_dates=["timestamp_start", "timestamp_end"],
             )
             dfs.append(df)
@@ -99,20 +104,25 @@ class CyclingDataLoader:
         return counts
 
     def _load_sites(self):
-        """Reads sites.csv — one row per counting station."""
+        """Reads sites.csv"""
         filepath = self.data_dir / "sites.csv"
         sites = pd.read_csv(
             filepath,
             header=None,
             names=self.SITES_COLUMNS,
-            dtype={"site_id": int},
+            dtype={
+                "site_id": int,
+                "site_name": "category",
+                "operator": "category",
+                "municipality": "category",
+                },
             parse_dates=["install_date"],
         )
         return sites
 
     def _load_directions(self):
         """
-        Reads richtingen.csv — one row per (site, direction).
+        Reads richtingen.csv.
         Filters out debug entries (IN/OUT) since those are test sensors.
         """
         filepath = self.data_dir / "richtingen.csv"
@@ -120,7 +130,11 @@ class CyclingDataLoader:
             filepath,
             header=None,
             names=self.RICHTINGEN_COLUMNS,
-            dtype={"site_id": int},
+            dtype={
+                "site_id": int,
+                "richting": "category",
+                "description": "category",
+                },
         )
 
         # Drop rows where richting is "IN/OUT"
@@ -156,13 +170,19 @@ class CyclingDataLoader:
 
     
     # Public interface
-    
 
-    def load(self):
-        """
-        Orchestrates the full loading process and returns a single
-        merged dataframe ready for EDA and feature engineering.
-        """
+    def load(self, use_cache=True):
+        # Defines where the cache file lives
+        cache_path = self.data_dir.parent / "processed" / "merged.parquet"
+
+        # If cache exists, load it directly
+        if use_cache and cache_path.exists():
+            print(" Loading from cache...")
+            df = pd.read_parquet(cache_path)
+            print(f"  Loaded {len(df):,} rows from cache.")
+            return df
+
+        # Otherwise do the full loading pipeline
         print("Loading counts data...")
         counts = self._load_counts()
         print(f"  {len(counts):,} rows loaded from counts files.")
@@ -178,5 +198,11 @@ class CyclingDataLoader:
         print("Merging datasets...")
         df = self._merge(counts, sites, richtingen)
         print(f"  Final dataframe: {len(df):,} rows, {len(df.columns)} columns.")
+
+        # Save to cache for next time
+        print("Saving to cache...")
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        df.to_parquet(cache_path, index=False)
+        print(f"  Saved to {cache_path}")
 
         return df
