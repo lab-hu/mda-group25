@@ -45,7 +45,7 @@ class HourlyAggregator:
 
         cache_path = None
         if use_cache and cache_dir is not None:
-            cache_path = Path(cache_dir) / "hourly.Parquet"
+            cache_path = Path(cache_dir) / "hourly.parquet"
             if cache_path.exists():
                 print(f"Loading hourly data from cache: {cache_path}")
                 return pd.read_parquet(cache_path)
