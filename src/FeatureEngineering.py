@@ -1,4 +1,3 @@
-from duckdb import df
 import pandas as pd
 import numpy as np
 
@@ -26,9 +25,10 @@ class TimeFeatureEngineer:
         #Remove duplicates
         df = df.drop_duplicates()
 
-        #Remove TEST Validatie BRUGGE test leuven site_name as the are not real data 
-        df= df[~df["site_name"].isin(["TEST Validatie BRUGGE", "test leuven"])]
-        # --- THE FIX: Handle categorical columns safely ---
+        #Remove TEST Validatie BRUGGE test leuven site_name as they are not real data 
+        df = df[~df["site_name"].str.contains("test|validatie", case=False, na=False)]
+
+        # Handle categorical columns safely
         cols_to_fill = ["road_code", "district_code", "municipality"]
         
         for col in cols_to_fill:
@@ -38,9 +38,7 @@ class TimeFeatureEngineer:
                 if "Unknown" not in df[col].cat.categories:
                     df[col] = df[col].cat.add_categories("Unknown")
 
-        #Deal with missing values in the road_code and district_code and municipality
-        #When road_code and district_code and municipality are missing, we can assume that the site is not located on a road 
-        #and not located in a district and not located in a municipality. Therefore we can fill these missing values with "Unknown"
+        #Deal with missing values in the road_code and district_code and municipality columns by filling them with "Unknown".
         df = df.fillna({"road_code": "Unknown", "district_code": "Unknown", "municipality": "Unknown"})
 
          #Sort by group_col and time
@@ -59,7 +57,7 @@ class TimeFeatureEngineer:
         df["year"] = df[self.time_col].dt.year
         df["is_weekend"] = (day_of_week >= 5).astype(int)  # 1 if weekend, 0 if weekday
 
-        df['hour_sin   '] = np.sin(2 * np.pi * hour / 24)
+        df['hour_sin'] = np.sin(2 * np.pi * hour / 24)
         df['hour_cos'] = np.cos(2 * np.pi * hour / 24)
 
         df['day_sin'] = np.sin(2 * np.pi * day_of_week / 7)
@@ -73,7 +71,7 @@ class TimeFeatureEngineer:
 
 
 
-    #https://www.timeanddate.com/calendar/?year=2019&country=31 for calentar of holidays in Belgium
+    #https://www.timeanddate.com/calendar/?year=2019&country=31 for calender of holidays in Belgium
     def _add_holiday_features(self, df):
         #Public Holidays
         public_holidays = [
@@ -175,7 +173,6 @@ class TimeFeatureEngineer:
         
         #pd.date_range: https://pandas.pydata.org/docs/reference/api/pandas.date_range.html
         school_holidays = []
-        import pandas as pd 
         for start_date, end_date in school_holidays_ranges:
             school_holidays.extend(pd.date_range(start=start_date, end=end_date).strftime('%Y-%m-%d').tolist())
         
@@ -205,15 +202,8 @@ class TimeFeatureEngineer:
         return df
 
 
-    #pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.expanding.html
     def _add_expanding_features(self, df):
-        df[f'expanding_mean'] = df.groupby(self.group_cols)[self.target_col].expanding(min_periods=1,closed="left").mean().reset_index(level=self.group_cols, drop=True)
-        df[f'expanding_sum'] = df.groupby(self.group_cols)[self.target_col].expanding(min_periods=1,closed="left").sum().reset_index(level=self.group_cols, drop=True)
-        df[f'expanding_std'] = df.groupby(self.group_cols)[self.target_col].expanding(min_periods=1,closed="left").std().reset_index(level=self.group_cols, drop=True)
-        return df
-
-    def _add_expanding_features(self, df):
-        # FIX: Replaced closed="left" with a .transform() shift to prevent data leakage and errors
+        # Use closed="left" with a .transform() shift to prevent data leakage and errors
         df['expanding_mean'] = df.groupby(self.group_cols)[self.target_col].transform(lambda x: x.shift(1).expanding(min_periods=1).mean())
         df['expanding_sum'] = df.groupby(self.group_cols)[self.target_col].transform(lambda x: x.shift(1).expanding(min_periods=1).sum())
         df['expanding_std'] = df.groupby(self.group_cols)[self.target_col].transform(lambda x: x.shift(1).expanding(min_periods=1).std() )
