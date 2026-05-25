@@ -8,9 +8,7 @@ python -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
-## Structure
-- src/data    — CyclingDataLoader (ingestion + merging)
-- src/features — feature engineering
-- src/models  — ML pipeline
-- dashboard/  — Shiny for Python app
-- notebooks/  — EDA
+## how to run
+have all csv files is data/raw
+run notebooks 01 till 04
+run dashboard/app.py 
